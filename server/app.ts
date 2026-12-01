@@ -513,6 +513,7 @@ export function createApiApp(): express.Express {
         harga: Number(body.harga),
         status_stok: status,
         deskripsi: String(body.deskripsi || ''),
+        gambar_url: typeof body.gambar_url === 'string' ? body.gambar_url : '',
       });
       broadcastEvent('menu:updated', { id_menu: idMenu });
       res.status(201).json({ id_menu: idMenu });
@@ -535,6 +536,7 @@ export function createApiApp(): express.Express {
         harga: typeof body.harga === 'number' ? body.harga : undefined,
         status_stok: body.status_stok,
         deskripsi: typeof body.deskripsi === 'string' ? body.deskripsi : undefined,
+        gambar_url: typeof body.gambar_url === 'string' ? body.gambar_url : undefined,
       });
       broadcastEvent('menu:updated', { id_menu: req.params.id });
       res.json({ ok: true });

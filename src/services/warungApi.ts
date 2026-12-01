@@ -335,7 +335,14 @@ export async function verifyOrderPayment(
 }
 
 export async function createMenuItem(
-  input: { nama_menu: string; id_kategori: string; harga: number; status_stok: StatusStok; deskripsi: string },
+  input: {
+    nama_menu: string;
+    id_kategori: string;
+    harga: number;
+    status_stok: StatusStok;
+    deskripsi: string;
+    gambar_url?: string;
+  },
   token: string
 ): Promise<void> {
   if (isSupabaseConfigured && supabase) {
@@ -347,7 +354,7 @@ export async function createMenuItem(
     const { error } = await supabase.from('menu').insert({
       id_menu: idMenu,
       ...input,
-      gambar_url: '',
+      gambar_url: input.gambar_url?.trim() || '',
     });
     if (error) throw new Error(error.message);
     return;
@@ -366,7 +373,14 @@ export async function createMenuItem(
 
 export async function updateMenuItem(
   idMenu: string,
-  updates: Partial<{ nama_menu: string; id_kategori: string; harga: number; status_stok: StatusStok; deskripsi: string }>,
+  updates: Partial<{
+    nama_menu: string;
+    id_kategori: string;
+    harga: number;
+    status_stok: StatusStok;
+    deskripsi: string;
+    gambar_url: string;
+  }>,
   token: string
 ): Promise<void> {
   if (isSupabaseConfigured && supabase) {

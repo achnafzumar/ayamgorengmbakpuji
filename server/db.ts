@@ -672,13 +672,14 @@ export function updateMenuInDb(
     harga?: number;
     status_stok?: StatusStok;
     deskripsi?: string;
+    gambar_url?: string;
   }
 ) {
   const existing = db.prepare('SELECT * FROM menu WHERE id_menu = ?').get(idMenu) as MenuItem | undefined;
   if (!existing) throw new Error('Menu tidak ditemukan');
   db.prepare(
     `UPDATE menu
-     SET nama_menu = ?, id_kategori = ?, harga = ?, status_stok = ?, deskripsi = ?
+     SET nama_menu = ?, id_kategori = ?, harga = ?, status_stok = ?, deskripsi = ?, gambar_url = ?
      WHERE id_menu = ?`
   ).run(
     updates.nama_menu?.trim() || existing.nama_menu,
@@ -686,6 +687,7 @@ export function updateMenuInDb(
     typeof updates.harga === 'number' && updates.harga >= 0 ? Math.round(updates.harga) : existing.harga,
     updates.status_stok || existing.status_stok,
     updates.deskripsi !== undefined ? updates.deskripsi.trim() : existing.deskripsi,
+    updates.gambar_url !== undefined ? updates.gambar_url.trim() : existing.gambar_url,
     idMenu
   );
 }
@@ -698,6 +700,7 @@ export function createMenuInDb(
     harga: number;
     status_stok: StatusStok;
     deskripsi: string;
+    gambar_url?: string;
   }
 ) {
   const idMenu = nextPrefixedId(db, 'menu', 'id_menu', 'MNU');
@@ -710,7 +713,7 @@ export function createMenuInDb(
     Math.max(0, Math.round(input.harga)),
     input.status_stok,
     input.deskripsi.trim(),
-    ''
+    (input.gambar_url || '').trim()
   );
   return idMenu;
 }

@@ -5,6 +5,7 @@ import {
   ClipboardList,
   Cloud,
   Copy,
+  ImagePlus,
   LogOut,
   Package,
   Plus,
@@ -79,6 +80,7 @@ export function AdminDashboardView({
   const [menuHarga, setMenuHarga] = useState('15000');
   const [menuStok, setMenuStok] = useState<StatusStok>('Tersedia');
   const [menuDesc, setMenuDesc] = useState('');
+  const [menuGambar, setMenuGambar] = useState('');
 
   // SIM 2 Purchase Form State
   const [buyBahan, setBuyBahan] = useState(snapshot.bahan_baku[0]?.id_bahan ?? 'BHN01');
@@ -188,6 +190,7 @@ export function AdminDashboardView({
     setMenuHarga(String(item.harga));
     setMenuStok(item.status_stok);
     setMenuDesc(item.deskripsi);
+    setMenuGambar(item.gambar_url || '');
     setShowMenuForm(true);
   };
 
@@ -198,7 +201,45 @@ export function AdminDashboardView({
     setMenuHarga('15000');
     setMenuStok('Tersedia');
     setMenuDesc('');
+    setMenuGambar('');
     setShowMenuForm(true);
+  };
+
+  const handleMenuImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 640;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setMenuGambar(canvas.toDataURL('image/jpeg', 0.8));
+        } else if (typeof reader.result === 'string') {
+          setMenuGambar(reader.result);
+        }
+      };
+      if (typeof reader.result === 'string') {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSaveMenu = async (e: React.FormEvent) => {
@@ -215,6 +256,7 @@ export function AdminDashboardView({
             harga: hargaNum,
             status_stok: menuStok,
             deskripsi: menuDesc,
+            gambar_url: menuGambar,
           },
           token
         );
@@ -227,6 +269,7 @@ export function AdminDashboardView({
             harga: hargaNum,
             status_stok: menuStok,
             deskripsi: menuDesc,
+            gambar_url: menuGambar,
           },
           token
         );
@@ -1257,7 +1300,7 @@ export function AdminDashboardView({
       {/* Modal: Create / Edit Menu */}
       {showMenuForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-black/10 p-6 space-y-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-black/10 p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-base text-[#18181B]">
                 {editingMenu ? `Edit Menu ${editingMenu.id_menu}` : 'Tambah Menu Baru'}
@@ -1325,6 +1368,40 @@ export function AdminDashboardView({
                   onChange={(e) => setMenuDesc(e.target.value)}
                   className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
                 />
+              </div>
+              <div>
+                <label className="block text-xs text-[#52525B] mb-1">Gambar Makanan</label>
+                <div className="space-y-2">
+                  {menuGambar && (
+                    <div className="relative rounded-xl overflow-hidden border border-black/10 bg-[#FAF8F5] h-36">
+                      <img src={menuGambar} alt="Preview menu" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setMenuGambar('')}
+                        className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-black text-white text-xs font-medium cursor-pointer"
+                      >
+                        Hapus Gambar
+                      </button>
+                    </div>
+                  )}
+                  <label className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#165B33]/40 bg-[#165B33]/5 hover:bg-[#165B33]/10 text-[#165B33] text-xs font-display font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                    <ImagePlus className="w-4 h-4" />
+                    <span>{menuGambar ? 'Ganti Gambar Makanan' : 'Upload Gambar Makanan'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleMenuImageFile}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={menuGambar.startsWith('data:') ? '' : menuGambar}
+                    onChange={(e) => setMenuGambar(e.target.value)}
+                    placeholder="Atau tempel URL gambar (https://...)"
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-black/15 bg-[#FAF8F5]"
+                  />
+                </div>
               </div>
               <button
                 type="submit"
