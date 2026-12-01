@@ -1,0 +1,6 @@
+{
+  "name": "Ayam Goreng Mbak Puji",
+  "description": "Sistem pemesanan online dan dashboard operasional real-time Warung Penyet Lamongan Ayam Goreng Mbak Puji Semarang (ERD, SIM 1 & SIM 2) terintegrasi Supabase dan Vercel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
