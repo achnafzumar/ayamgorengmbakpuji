@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS public.karyawan (
   no_hp VARCHAR(20) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.staff_credentials (
+  id_karyawan VARCHAR(10) PRIMARY KEY REFERENCES public.karyawan(id_karyawan) ON DELETE CASCADE,
+  pin_hash TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 2. DATA TRANSAKSI (SIM 1)
 CREATE TABLE IF NOT EXISTS public.pesanan (
   id_pesanan VARCHAR(12) PRIMARY KEY,
@@ -138,11 +144,16 @@ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
--- 5. ROW LEVEL SECURITY (RLS) UNTUK INTEGRASI HYBRID FRONTEND + ADMIN API
+-- 5. GRANT AKSES & ROW LEVEL SECURITY (RLS) UNTUK INTEGRASI HYBRID FRONTEND + ADMIN API
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated;
+
 ALTER TABLE public.kategori_menu ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.menu ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pelanggan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.karyawan ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_credentials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pesanan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.detail_pesanan ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pembayaran ENABLE ROW LEVEL SECURITY;
@@ -157,6 +168,7 @@ CREATE POLICY "Public read menu" ON public.menu FOR SELECT USING (true);
 CREATE POLICY "App manage menu" ON public.menu FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "App read pelanggan" ON public.pelanggan FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "App read karyawan" ON public.karyawan FOR SELECT USING (true);
+CREATE POLICY "App manage staff_credentials" ON public.staff_credentials FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "App manage pesanan" ON public.pesanan FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "App manage detail_pesanan" ON public.detail_pesanan FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "App manage pembayaran" ON public.pembayaran FOR ALL USING (true) WITH CHECK (true);

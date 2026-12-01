@@ -468,7 +468,62 @@ export async function createSupplier(
   if (!res.ok) throw new Error(data.error || 'Gagal menambah pemasok');
 }
 
+const LOCAL_STAFF_PINS_KEY = 'mbakpuji_staff_pins';
+
+async function hashPinClient(pin: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`mbakpuji-pin:${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function readLocalStaffPins(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(LOCAL_STAFF_PINS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalStaffPins(map: Record<string, string>): void {
+  try {
+    localStorage.setItem(LOCAL_STAFF_PINS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function fetchAuthStatus(): Promise<{ configured: boolean; employees: Karyawan[] }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: employees, error: empErr } = await supabase
+      .from('karyawan')
+      .select('*')
+      .order('id_karyawan');
+    if (empErr) throw new Error(`Gagal memuat data karyawan: ${empErr.message}`);
+
+    const { data: creds, error: credErr } = await supabase
+      .from('staff_credentials')
+      .select('id_karyawan');
+
+    if (!credErr && creds) {
+      return {
+        configured: creds.length > 0,
+        employees: (employees ?? []) as Karyawan[],
+      };
+    }
+
+    // Fallback ke localStorage jika tabel staff_credentials belum dibuat di Supabase
+    const localPins = readLocalStaffPins();
+    return {
+      configured: Object.keys(localPins).length > 0,
+      employees: (employees ?? []) as Karyawan[],
+    };
+  }
+
   const res = await fetch('/api/auth/status');
   if (!res.ok) {
     throw new Error('Gagal memuat status autentikasi karyawan');
@@ -481,6 +536,38 @@ export async function bootstrapStaffPins(input: {
   pin: string;
   apply_all: boolean;
 }): Promise<{ token: string; employee: Karyawan }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: employees, error: empErr } = await supabase
+      .from('karyawan')
+      .select('*')
+      .order('id_karyawan');
+    if (empErr) throw new Error(empErr.message);
+
+    const allStaff = (employees ?? []) as Karyawan[];
+    const employee = allStaff.find((e) => e.id_karyawan === input.id_karyawan);
+    if (!employee) throw new Error('Data karyawan tidak ditemukan.');
+
+    const pinHash = await hashPinClient(input.pin);
+    const targets = input.apply_all ? allStaff : [employee];
+
+    const { error: upsertErr } = await supabase.from('staff_credentials').upsert(
+      targets.map((st) => ({
+        id_karyawan: st.id_karyawan,
+        pin_hash: pinHash,
+        updated_at: new Date().toISOString(),
+      }))
+    );
+
+    if (upsertErr) {
+      // Fallback ke localStorage bila tabel staff_credentials belum dibuat
+      const map = readLocalStaffPins();
+      for (const st of targets) map[st.id_karyawan] = pinHash;
+      writeLocalStaffPins(map);
+    }
+
+    return { token: `supabase-staff-${employee.id_karyawan}`, employee };
+  }
+
   const res = await fetch('/api/auth/bootstrap-pins', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -495,6 +582,33 @@ export async function verifyStaffPin(input: {
   id_karyawan: string;
   pin: string;
 }): Promise<{ token: string; employee: Karyawan }> {
+  if (isSupabaseConfigured && supabase) {
+    const { data: employee, error: empErr } = await supabase
+      .from('karyawan')
+      .select('*')
+      .eq('id_karyawan', input.id_karyawan)
+      .maybeSingle();
+    if (empErr || !employee) throw new Error(empErr?.message || 'Karyawan tidak ditemukan.');
+
+    const pinHash = await hashPinClient(input.pin);
+    const { data: cred, error: credErr } = await supabase
+      .from('staff_credentials')
+      .select('pin_hash')
+      .eq('id_karyawan', input.id_karyawan)
+      .maybeSingle();
+
+    let storedHash = !credErr ? cred?.pin_hash : undefined;
+    if (credErr) {
+      storedHash = readLocalStaffPins()[input.id_karyawan];
+    }
+
+    if (!storedHash || storedHash !== pinHash) {
+      throw new Error('PIN salah untuk karyawan yang dipilih.');
+    }
+
+    return { token: `supabase-staff-${employee.id_karyawan}`, employee: employee as Karyawan };
+  }
+
   const res = await fetch('/api/auth/pin', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -509,6 +623,21 @@ export async function updateStaffPin(
   input: { id_karyawan: string; pin: string },
   token: string
 ): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const pinHash = await hashPinClient(input.pin);
+    const { error } = await supabase.from('staff_credentials').upsert({
+      id_karyawan: input.id_karyawan,
+      pin_hash: pinHash,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      const map = readLocalStaffPins();
+      map[input.id_karyawan] = pinHash;
+      writeLocalStaffPins(map);
+    }
+    return;
+  }
+
   const res = await fetch('/api/auth/update-pin', {
     method: 'POST',
     headers: {
