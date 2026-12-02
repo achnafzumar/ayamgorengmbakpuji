@@ -5,13 +5,12 @@ import { fetchSnapshot, subscribeRealtime } from './services/warungApi';
 import { StorefrontView } from './components/StorefrontView';
 import { TrackOrderView } from './components/TrackOrderView';
 import { LoyaltyPortalView } from './components/LoyaltyPortalView';
-import { StrategyErdView } from './components/StrategyErdView';
 import { AdminPinGate } from './components/AdminPinGate';
 import { AdminDashboardView } from './components/AdminDashboardView';
 import { CustomerAuthView } from './components/CustomerAuthView';
 import { CartDrawer } from './components/CartDrawer';
 
-type PageView = 'menu' | 'track' | 'loyalty' | 'strategy' | 'admin' | 'auth';
+type PageView = 'menu' | 'track' | 'loyalty' | 'admin' | 'auth';
 
 const CUSTOMER_SESSION_KEY = 'mbakpuji_customer_session';
 
@@ -29,7 +28,7 @@ function loadSavedCustomerSession(): Pelanggan | null {
 
 function parseHashView(): PageView {
   const h = window.location.hash.replace('#', '');
-  if (h === 'track' || h === 'loyalty' || h === 'strategy' || h === 'admin' || h === 'auth') return h;
+  if (h === 'track' || h === 'loyalty' || h === 'admin' || h === 'auth') return h;
   return 'menu';
 }
 
@@ -147,7 +146,6 @@ export default function App() {
     { id: 'menu', label: 'Menu' },
     { id: 'track', label: 'Lacak Pesanan' },
     { id: 'loyalty', label: 'Pelanggan & Poin' },
-    { id: 'strategy', label: 'Strategi & ERD' },
     { id: 'admin', label: 'Dashboard Admin' },
   ];
 
@@ -299,13 +297,6 @@ export default function App() {
               />
             )}
 
-            {view === 'strategy' && (
-              <StrategyErdView
-                snapshot={snapshot}
-                onNavigateAdmin={() => navigate('admin')}
-              />
-            )}
-
             {view === 'auth' && (
               <CustomerAuthView
                 customerSession={customerSession}
@@ -357,9 +348,6 @@ export default function App() {
             </button>
             <button type="button" onClick={() => navigate('auth')} className="hover:text-[#18181B] cursor-pointer">
               Masuk / Daftar
-            </button>
-            <button type="button" onClick={() => navigate('strategy')} className="hover:text-[#18181B] cursor-pointer">
-              ERD &amp; SIM
             </button>
             <button type="button" onClick={() => navigate('admin')} className="hover:text-[#18181B] cursor-pointer">
               Admin

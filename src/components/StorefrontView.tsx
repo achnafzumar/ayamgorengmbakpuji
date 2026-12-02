@@ -10,7 +10,7 @@ interface StorefrontViewProps {
   cart: CartItem[];
   onAddToCart: (item: MenuItem) => void;
   onUpdateQty: (idMenu: string, delta: number) => void;
-  onNavigate: (view: 'track' | 'loyalty' | 'strategy' | 'admin') => void;
+  onNavigate: (view: 'track' | 'loyalty' | 'admin') => void;
 }
 
 export function StorefrontView({
@@ -282,13 +282,6 @@ export function StorefrontView({
             </p>
           </div>
           <div className="lg:col-span-5 flex flex-wrap lg:justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('strategy')}
-              className="px-4 py-2.5 rounded-xl border border-black/15 bg-[#FAF8F5] hover:bg-[#F3EFE8] text-sm font-medium text-[#18181B] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Lihat ERD &amp; Strategi SIM
-            </button>
             <button
               type="button"
               onClick={() => onNavigate('admin')}

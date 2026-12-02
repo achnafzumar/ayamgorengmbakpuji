@@ -3,8 +3,6 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardList,
-  Cloud,
-  Copy,
   ImagePlus,
   LogOut,
   Package,
@@ -38,7 +36,7 @@ import {
   verifyOrderPayment,
 } from '../services/warungApi';
 
-type AdminTab = 'orders' | 'menu' | 'sim1' | 'sim2' | 'people' | 'cloud';
+type AdminTab = 'orders' | 'menu' | 'sim1' | 'sim2' | 'people';
 
 interface AdminDashboardViewProps {
   snapshot: WarungSnapshot;
@@ -97,7 +95,6 @@ export function AdminDashboardView({
   // PIN Update State
   const [pinTargetId, setPinTargetId] = useState(employee.id_karyawan);
   const [newPinValue, setNewPinValue] = useState('');
-  const [copiedSql, setCopiedSql] = useState(false);
 
   const notify = (type: 'ok' | 'err', text: string) => {
     setFeedback({ type, text });
@@ -362,10 +359,9 @@ export function AdminDashboardView({
   const navItems: Array<{ id: AdminTab; label: string; Icon: typeof ClipboardList }> = [
     { id: 'orders', label: 'Live Pesanan', Icon: ClipboardList },
     { id: 'menu', label: 'Menu & Stok', Icon: Utensils },
-    { id: 'sim1', label: 'Analitik SIM 1', Icon: BarChart3 },
-    { id: 'sim2', label: 'Bahan & Laba SIM 2', Icon: Package },
+    { id: 'sim1', label: 'Analitik', Icon: BarChart3 },
+    { id: 'sim2', label: 'Bahan & Laba', Icon: Package },
     { id: 'people', label: 'Pelanggan & Staf', Icon: Users },
-    { id: 'cloud', label: 'Supabase & Vercel', Icon: Cloud },
   ];
 
   return (
@@ -1146,72 +1142,6 @@ export function AdminDashboardView({
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 6: INTEGRASI SUPABASE & VERCEL */}
-          {activeTab === 'cloud' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-black/8 bg-white p-6 space-y-4">
-                <h2 className="font-display font-semibold text-base text-[#18181B]">
-                  Status Integrasi Supabase
-                </h2>
-                <p className="text-sm text-[#52525B] leading-relaxed">
-                  Mode aktif saat ini:{' '}
-                  <strong className="text-[#18181B]">
-                    {snapshot.mode === 'supabase'
-                      ? 'Supabase PostgreSQL + Realtime Aktif'
-                      : 'Mode Preview Instan (SQLite + SSE Real-Time)'}
-                  </strong>
-                  . Untuk menghubungkan langsung ke proyek Supabase Anda:
-                </p>
-                <ol className="list-decimal pl-5 text-xs text-[#52525B] space-y-2 leading-relaxed">
-                  <li>
-                    Buka <strong>Supabase SQL Editor</strong> dan jalankan seluruh isi file{' '}
-                    <code className="font-mono text-[#18181B]">supabase/schema.sql</code> untuk membuat 11 tabel ERD (SIM 1 &amp; SIM 2), RLS policies, dan mengaktifkan Realtime.
-                  </li>
-                  <li>
-                    Tambahkan environment variables berikut pada Settings atau Vercel Dashboard:
-                    <div className="mt-1.5 rounded-xl bg-[#FAF8F5] border border-black/8 p-3 font-mono text-[11px] text-[#18181B] space-y-1">
-                      <div>VITE_SUPABASE_URL=https://xxxx.supabase.co</div>
-                      <div>VITE_SUPABASE_ANON_KEY=eyJhbGci...</div>
-                    </div>
-                  </li>
-                </ol>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText('supabase/schema.sql');
-                    setCopiedSql(true);
-                    setTimeout(() => setCopiedSql(false), 2500);
-                  }}
-                  className="px-4 py-2 rounded-xl border border-black/15 bg-[#FAF8F5] hover:bg-[#F3EFE8] text-xs font-medium inline-flex items-center gap-2 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>{copiedSql ? 'Path Tersalin (supabase/schema.sql)' : 'Salin Path Schema SQL'}</span>
-                </button>
-              </div>
-
-              <div className="rounded-2xl border border-black/8 bg-white p-6 space-y-4">
-                <h2 className="font-display font-semibold text-base text-[#18181B]">
-                  Kesiapan Deployment Vercel
-                </h2>
-                <p className="text-sm text-[#52525B] leading-relaxed">
-                  Proyek ini telah dilengkapi file <code className="font-mono text-[#18181B]">vercel.json</code> dan
-                  serverless API handler <code className="font-mono text-[#18181B]">api/index.ts</code>.
-                </p>
-                <ul className="list-disc pl-5 text-xs text-[#52525B] space-y-2 leading-relaxed">
-                  <li>
-                    <strong>Build Command</strong>: <code className="font-mono text-[#18181B]">npm run build</code>
-                  </li>
-                  <li>
-                    <strong>Output Directory</strong>: <code className="font-mono text-[#18181B]">dist</code>
-                  </li>
-                  <li>
-                    <strong>Serverless Routing</strong>: Seluruh rute <code className="font-mono text-[#18181B]">/api/*</code> diarahkan ke fungsi serverless Express, dan rute halaman SPA ke <code className="font-mono text-[#18181B]">/index.html</code>.
-                  </li>
-                </ul>
               </div>
             </div>
           )}
