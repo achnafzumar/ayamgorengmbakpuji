@@ -31,8 +31,9 @@ export function CartDrawer({
   const [noHp, setNoHp] = useState('');
   const [alamat, setAlamat] = useState('');
   const [tipePesanan, setTipePesanan] = useState<TipePesanan>('Makan di tempat');
+  const [nomorMeja, setNomorMeja] = useState('Meja 01');
+  const [nomorPengambilan, setNomorPengambilan] = useState(() => `AMB-${100 + Math.floor(Math.random() * 900)}`);
   const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>('QRIS');
-  const [idKaryawan, setIdKaryawan] = useState('KRY01');
   const [catatan, setCatatan] = useState('');
   const [tukarPoin, setTukarPoin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -61,13 +62,6 @@ export function CartDrawer({
 
   if (!open) return null;
 
-  const handleSelectPresetCustomer = (pl: Pelanggan) => {
-    setNoHp(pl.no_hp);
-    setNama(pl.nama_pelanggan);
-    setAlamat(pl.alamat);
-    setError('');
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
@@ -80,23 +74,39 @@ export function CartDrawer({
       return;
     }
 
+    const catatanParts: string[] = [];
+    if (tipePesanan === 'Makan di tempat') {
+      catatanParts.push(`Nomor Meja: ${nomorMeja}`);
+    } else if (tipePesanan === 'Bawa pulang') {
+      catatanParts.push(`Nomor Pengambilan: ${nomorPengambilan}`);
+    }
+    if (catatan.trim()) {
+      catatanParts.push(catatan.trim());
+    }
+
+    const alamatPayload =
+      tipePesanan === 'Antar'
+        ? alamat.trim()
+        : loggedInCustomer?.alamat || matchedCustomer?.alamat || (tipePesanan === 'Makan di tempat' ? nomorMeja : `Ambil di Warung (${nomorPengambilan})`);
+
     setSubmitting(true);
     setError('');
     try {
       const result = await createOrder({
         nama_pelanggan: nama.trim(),
         no_hp: noHp.trim(),
-        alamat: alamat.trim(),
+        alamat: alamatPayload,
         tipe_pesanan: tipePesanan,
         metode_bayar: metodeBayar,
-        id_karyawan: idKaryawan,
-        catatan: catatan.trim(),
+        id_karyawan: karyawan.find((k) => k.jabatan === 'Kasir')?.id_karyawan || 'KRY01',
+        catatan: catatanParts.join(' · '),
         tukar_poin: tukarPoin && eligibleDiscount,
         items: cart.map((c) => ({ id_menu: c.menu.id_menu, jumlah: c.jumlah })),
       });
       onClearCart();
       setCatatan('');
       setTukarPoin(false);
+      setNomorPengambilan(`AMB-${100 + Math.floor(Math.random() * 900)}`);
       onOrderSuccess(result.id_pesanan);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim pesanan');
@@ -201,18 +211,6 @@ export function CartDrawer({
               <div className="bg-white rounded-xl border border-black/8 p-4 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-display font-semibold text-[#18181B]">Data Pelanggan</span>
-                  <div className="flex items-center gap-1.5 overflow-x-auto">
-                    {pelangganList.slice(0, 2).map((pl) => (
-                      <button
-                        key={pl.id_pelanggan}
-                        type="button"
-                        onClick={() => handleSelectPresetCustomer(pl)}
-                        className="text-xs text-[#165B33] hover:underline whitespace-nowrap shrink-0"
-                      >
-                        {pl.nama_pelanggan.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -262,52 +260,63 @@ export function CartDrawer({
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs text-[#52525B] mb-1">
-                    {tipePesanan === 'Makan di tempat'
-                      ? 'Nomor Meja / Keterangan (Opsional)'
-                      : tipePesanan === 'Antar'
-                        ? 'Alamat Lengkap Pengantaran (Semarang)'
-                        : 'Catatan Pengambilan (Opsional)'}
-                  </label>
-                  <input
-                    type="text"
-                    value={alamat}
-                    onChange={(e) => setAlamat(e.target.value)}
-                    placeholder={
-                      tipePesanan === 'Antar'
-                        ? 'Contoh: Jl. Pandanaran No. 10, Semarang'
-                        : 'Contoh: Meja 04 atau Ambil jam 19.00'
-                    }
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {tipePesanan === 'Makan di tempat' && (
                   <div>
-                    <label className="block text-xs text-[#52525B] mb-1">Dilayani Oleh (Karyawan)</label>
+                    <label className="block text-xs text-[#52525B] mb-1">Pilih Nomor Meja</label>
                     <select
-                      value={idKaryawan}
-                      onChange={(e) => setIdKaryawan(e.target.value)}
+                      value={nomorMeja}
+                      onChange={(e) => setNomorMeja(e.target.value)}
                       className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
                     >
-                      {karyawan.map((k) => (
-                        <option key={k.id_karyawan} value={k.id_karyawan}>
-                          {k.nama_karyawan} ({k.jabatan})
-                        </option>
-                      ))}
+                      {Array.from({ length: 12 }, (_, idx) => {
+                        const label = `Meja ${String(idx + 1).padStart(2, '0')}`;
+                        return (
+                          <option key={label} value={label}>
+                            {label}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
+                )}
+
+                {tipePesanan === 'Bawa pulang' && (
+                  <div className="rounded-xl border border-[#D97706]/30 bg-[#D97706]/8 p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-[#B45309]">Nomor Pengambilan Anda</span>
+                      <span className="font-mono font-bold text-sm text-[#18181B] bg-white px-2.5 py-0.5 rounded-md border border-black/10">
+                        {nomorPengambilan}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#52525B] leading-relaxed">
+                      Tunjukkan nomor pengambilan ini kepada kasir untuk dicocokkan saat mengambil pesanan Anda.
+                    </p>
+                  </div>
+                )}
+
+                {tipePesanan === 'Antar' && (
                   <div>
-                    <label className="block text-xs text-[#52525B] mb-1">Catatan Dapur</label>
+                    <label className="block text-xs text-[#52525B] mb-1">Alamat Lengkap Pengantaran (Semarang)</label>
                     <input
                       type="text"
-                      value={catatan}
-                      onChange={(e) => setCatatan(e.target.value)}
-                      placeholder="Contoh: Sambal dipisah"
+                      value={alamat}
+                      onChange={(e) => setAlamat(e.target.value)}
+                      placeholder="Contoh: Jl. Pandanaran No. 10, Semarang"
                       className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
+                      required
                     />
                   </div>
+                )}
+
+                <div>
+                  <label className="block text-xs text-[#52525B] mb-1">Catatan Dapur (Opsional)</label>
+                  <input
+                    type="text"
+                    value={catatan}
+                    onChange={(e) => setCatatan(e.target.value)}
+                    placeholder="Contoh: Sambal dipisah, dada goreng kering"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
+                  />
                 </div>
               </div>
 

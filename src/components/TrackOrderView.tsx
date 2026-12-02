@@ -1,28 +1,44 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Receipt, Search, XCircle } from 'lucide-react';
-import type { Pesanan } from '../types/database';
+import { CheckCircle2, Clock, Lock, LogIn, Receipt, Search, XCircle } from 'lucide-react';
+import type { Pelanggan, Pesanan } from '../types/database';
 import { formatDateId, formatRupiah } from '../services/warungApi';
 
 interface TrackOrderViewProps {
   pesanan: Pesanan[];
+  loggedInCustomer: Pelanggan | null;
   initialOrderId?: string;
   onReorder: (order: Pesanan) => void;
   onOpenCustomer: (phone: string) => void;
+  onNavigateAuth: () => void;
 }
 
-export function TrackOrderView({ pesanan, initialOrderId = '', onReorder, onOpenCustomer }: TrackOrderViewProps) {
+export function TrackOrderView({
+  pesanan,
+  loggedInCustomer,
+  initialOrderId = '',
+  onReorder,
+  onOpenCustomer,
+  onNavigateAuth,
+}: TrackOrderViewProps) {
   const [query, setQuery] = useState(initialOrderId);
+
+  const ownOrders = useMemo(() => {
+    if (!loggedInCustomer) return [];
+    return pesanan.filter(
+      (p) => p.id_pelanggan === loggedInCustomer.id_pelanggan || p.no_hp_pelanggan === loggedInCustomer.no_hp
+    );
+  }, [pesanan, loggedInCustomer]);
 
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return pesanan.slice(0, 6);
-    return pesanan.filter(
+    if (!q) return ownOrders;
+    return ownOrders.filter(
       (p) =>
         p.id_pesanan.toLowerCase().includes(q) ||
-        (p.no_hp_pelanggan ?? '').toLowerCase().includes(q) ||
-        (p.nama_pelanggan ?? '').toLowerCase().includes(q)
+        p.items.some((i) => (i.nama_menu ?? '').toLowerCase().includes(q)) ||
+        (p.catatan ?? '').toLowerCase().includes(q)
     );
-  }, [pesanan, query]);
+  }, [ownOrders, query]);
 
   const statusMeta = (status: Pesanan['status_pesanan']) => {
     if (status === 'Selesai') {
@@ -46,16 +62,40 @@ export function TrackOrderView({ pesanan, initialOrderId = '', onReorder, onOpen
     };
   };
 
+  if (!loggedInCustomer) {
+    return (
+      <div className="max-w-lg mx-auto px-6 py-16">
+        <div className="rounded-2xl border border-black/8 bg-white p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-[#165B33]/10 text-[#165B33] mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="font-display font-bold text-xl text-[#18181B]">Lacak Pesanan Anda</h1>
+          <p className="text-sm text-[#52525B] leading-relaxed">
+            Untuk menjaga privasi pelanggan, Anda hanya dapat melacak pesanan milik Anda sendiri. Silakan masuk atau daftar akun terlebih dahulu.
+          </p>
+          <button
+            type="button"
+            onClick={onNavigateAuth}
+            className="px-5 py-2.5 rounded-xl bg-[#165B33] hover:bg-[#104426] text-white text-sm font-display font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Masuk / Daftar Akun</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#165B33]">Pelacakan Real-Time &amp; Struk Digital</p>
+          <p className="text-xs font-medium text-[#165B33]">Pelacakan Real-Time · {loggedInCustomer.nama_pelanggan}</p>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#18181B] mt-1">
-            Lacak Status Pesanan
+            Lacak Status Pesanan Saya
           </h1>
           <p className="text-sm text-[#52525B] mt-1">
-            Cari dengan ID Pesanan (misal PSN06) atau nomor HP pelanggan. Status berubah otomatis saat kasir/koki memproses pesanan.
+            Menampilkan riwayat dan status pesanan akun Anda ({loggedInCustomer.no_hp}).
           </p>
         </div>
 
@@ -65,39 +105,41 @@ export function TrackOrderView({ pesanan, initialOrderId = '', onReorder, onOpen
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari ID (PSN06) atau No. HP..."
+            placeholder="Cari ID pesanan saya atau menu..."
             className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-black/15 bg-white focus:outline-none focus:ring-2 focus:ring-[#165B33]/25 focus:border-[#165B33]"
           />
         </div>
       </div>
 
-      {/* Quick recent IDs */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-[#52525B]">Pesanan Terbaru:</span>
-        {pesanan.slice(0, 5).map((p) => (
-          <button
-            key={p.id_pesanan}
-            type="button"
-            onClick={() => setQuery(p.id_pesanan)}
-            className={`px-2.5 py-1 rounded-md font-mono transition-colors cursor-pointer ${
-              query.toUpperCase() === p.id_pesanan
-                ? 'bg-[#18181B] text-white'
-                : 'bg-[#EFEAE1] text-[#18181B] hover:bg-[#E4DDD1]'
-            }`}
-          >
-            {p.id_pesanan}
-          </button>
-        ))}
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            className="text-[#165B33] hover:underline ml-1 cursor-pointer"
-          >
-            Tampilkan Semua
-          </button>
-        )}
-      </div>
+      {/* Quick recent IDs (own orders only) */}
+      {ownOrders.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[#52525B]">Pesanan Saya:</span>
+          {ownOrders.slice(0, 5).map((p) => (
+            <button
+              key={p.id_pesanan}
+              type="button"
+              onClick={() => setQuery(p.id_pesanan)}
+              className={`px-2.5 py-1 rounded-md font-mono transition-colors cursor-pointer ${
+                query.toUpperCase() === p.id_pesanan
+                  ? 'bg-[#18181B] text-white'
+                  : 'bg-[#EFEAE1] text-[#18181B] hover:bg-[#E4DDD1]'
+              }`}
+            >
+              {p.id_pesanan}
+            </button>
+          ))}
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="text-[#165B33] hover:underline ml-1 cursor-pointer"
+            >
+              Tampilkan Semua
+            </button>
+          )}
+        </div>
+      )}
 
       {filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-black/8 bg-white p-12 text-center">

@@ -101,7 +101,15 @@ export function computeSim1Analytics(params: {
     .filter((pl) => pl.jumlah_pesanan > 0)
     .sort((a, b) => b.jumlah_pesanan - a.jumlah_pesanan || b.total_belanja - a.total_belanja);
 
-  // Query 10: Kinerja karyawan
+  // Query 10: Kinerja karyawan (berdasarkan hari masuk kerja dalam sebulan)
+  const DEFAULT_HARI_MASUK: Record<string, number> = {
+    KRY01: 26,
+    KRY02: 25,
+    KRY03: 24,
+    KRY04: 26,
+    KRY05: 23,
+    KRY06: 28,
+  };
   const staffMap = new Map<string, { jumlah_pesanan: number; total_omzet: number }>();
   for (const p of nonCancelled) {
     const cur = staffMap.get(p.id_karyawan) ?? { jumlah_pesanan: 0, total_omzet: 0 };
@@ -112,15 +120,17 @@ export function computeSim1Analytics(params: {
   const kinerjaKaryawan = karyawan
     .map((k) => {
       const stats = staffMap.get(k.id_karyawan) ?? { jumlah_pesanan: 0, total_omzet: 0 };
+      const hariMasuk = DEFAULT_HARI_MASUK[k.id_karyawan] ?? 24;
       return {
         id_karyawan: k.id_karyawan,
         nama_karyawan: k.nama_karyawan,
         jabatan: k.jabatan,
         jumlah_pesanan: stats.jumlah_pesanan,
         total_omzet: stats.total_omzet,
+        hari_masuk_kerja: hariMasuk,
       };
     })
-    .sort((a, b) => b.total_omzet - a.total_omzet || b.jumlah_pesanan - a.jumlah_pesanan);
+    .sort((a, b) => b.hari_masuk_kerja - a.hari_masuk_kerja || b.jumlah_pesanan - a.jumlah_pesanan);
 
   return {
     totalOmzet,

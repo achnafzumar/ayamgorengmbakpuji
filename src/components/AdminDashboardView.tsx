@@ -31,6 +31,7 @@ import {
   formatRupiah,
   recordMaterialPurchase,
   updateMenuItem,
+  updateOrderStaff,
   updateOrderStatus,
   updateStaffPin,
   verifyOrderPayment,
@@ -96,6 +97,33 @@ export function AdminDashboardView({
   const [pinTargetId, setPinTargetId] = useState(employee.id_karyawan);
   const [newPinValue, setNewPinValue] = useState('');
 
+  // Staff Monthly Attendance State (hari masuk kerja dalam sebulan)
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem('mbakpuji_staff_attendance');
+      if (raw) return JSON.parse(raw) as Record<string, number>;
+    } catch {
+      // ignore storage error
+    }
+    return {};
+  });
+
+  const isKasir = employee.jabatan === 'Kasir';
+
+  const adjustAttendance = (idKaryawan: string, baseDays: number, delta: number) => {
+    setAttendanceMap((prev) => {
+      const current = prev[idKaryawan] ?? baseDays;
+      const nextVal = Math.max(0, Math.min(31, current + delta));
+      const updated = { ...prev, [idKaryawan]: nextVal };
+      try {
+        localStorage.setItem('mbakpuji_staff_attendance', JSON.stringify(updated));
+      } catch {
+        // ignore storage error
+      }
+      return updated;
+    });
+  };
+
   const notify = (type: 'ok' | 'err', text: string) => {
     setFeedback({ type, text });
     setTimeout(() => setFeedback(null), 4000);
@@ -114,7 +142,24 @@ export function AdminDashboardView({
     });
   }, [snapshot.pesanan, orderFilter, orderSearch]);
 
+  const handleAssignStaff = async (idPesanan: string, idKaryawan: string) => {
+    setBusyAction(idPesanan);
+    try {
+      await updateOrderStaff(idPesanan, idKaryawan, token);
+      notify('ok', `Staf pelayan untuk ${idPesanan} berhasil diperbarui.`);
+      await onRefresh();
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Gagal mengubah staf pelayan');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleOrderStatus = async (idPesanan: string, status: StatusPesanan) => {
+    if (!isKasir) {
+      notify('err', 'Hanya Kasir yang dapat memverifikasi dan menyelesaikan pesanan pembeli.');
+      return;
+    }
     setBusyAction(idPesanan);
     try {
       await updateOrderStatus(idPesanan, status, token);
@@ -128,6 +173,10 @@ export function AdminDashboardView({
   };
 
   const handleVerifyPay = async (idPesanan: string) => {
+    if (!isKasir) {
+      notify('err', 'Hanya Kasir yang dapat memverifikasi pembayaran pesanan.');
+      return;
+    }
     setBusyAction(idPesanan);
     try {
       await verifyOrderPayment(idPesanan, 'Lunas', token);
@@ -521,9 +570,22 @@ export function AdminDashboardView({
                         </td>
                         <td className="py-3.5 px-4 align-top">
                           <p className="font-medium text-xs text-[#18181B]">{order.nama_pelanggan}</p>
-                          <p className="text-xs text-[#52525B] mt-0.5">
-                            {order.tipe_pesanan} · Staf: {order.nama_karyawan}
-                          </p>
+                          <p className="text-xs text-[#52525B] mt-0.5">{order.tipe_pesanan}</p>
+                          <div className="mt-1.5">
+                            <label className="block text-[10px] text-[#52525B] mb-0.5">Dilayani Oleh:</label>
+                            <select
+                              value={order.id_karyawan}
+                              disabled={busyAction === order.id_pesanan}
+                              onChange={(e) => handleAssignStaff(order.id_pesanan, e.target.value)}
+                              className="px-2 py-1 text-[11px] rounded-md border border-black/15 bg-[#FAF8F5] text-[#18181B]"
+                            >
+                              {snapshot.karyawan.map((k) => (
+                                <option key={k.id_karyawan} value={k.id_karyawan}>
+                                  {k.nama_karyawan} ({k.jabatan})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 align-top max-w-xs">
                           <p className="text-xs text-[#18181B]">
@@ -562,37 +624,48 @@ export function AdminDashboardView({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 align-top text-right whitespace-nowrap space-x-1.5">
-                          {order.pembayaran?.status_bayar === 'Menunggu Verifikasi' && (
-                            <button
-                              type="button"
-                              disabled={busyAction === order.id_pesanan}
-                              onClick={() => handleVerifyPay(order.id_pesanan)}
-                              className="px-2.5 py-1 rounded-lg border border-[#165B33]/30 text-[#165B33] hover:bg-[#165B33]/10 text-xs font-medium cursor-pointer"
-                            >
-                              Verifikasi Bayar
-                            </button>
-                          )}
-                          {order.status_pesanan === 'Diproses' && (
+                          {!isKasir ? (
+                            <span className="inline-block px-2.5 py-1 rounded-lg bg-[#F3EFE8] text-[#52525B] text-[11px]">
+                              Verifikasi khusus Kasir
+                            </span>
+                          ) : (
                             <>
-                              <button
-                                type="button"
-                                disabled={busyAction === order.id_pesanan}
-                                onClick={() => handleOrderStatus(order.id_pesanan, 'Selesai')}
-                                className="px-2.5 py-1 rounded-lg bg-[#165B33] hover:bg-[#104426] text-white text-xs font-medium cursor-pointer"
-                              >
-                                Selesaikan
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyAction === order.id_pesanan}
-                                onClick={() => handleOrderStatus(order.id_pesanan, 'Batal')}
-                                className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
-                              >
-                                Batal
-                              </button>
+                              {order.pembayaran?.status_bayar === 'Menunggu Verifikasi' && (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === order.id_pesanan}
+                                  onClick={() => handleVerifyPay(order.id_pesanan)}
+                                  className="px-2.5 py-1 rounded-lg border border-[#165B33]/30 text-[#165B33] hover:bg-[#165B33]/10 text-xs font-medium cursor-pointer"
+                                >
+                                  Verifikasi Bayar
+                                </button>
+                              )}
+                              {order.status_pesanan === 'Diproses' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busyAction === order.id_pesanan}
+                                    onClick={() => handleOrderStatus(order.id_pesanan, 'Selesai')}
+                                    className="px-2.5 py-1 rounded-lg bg-[#165B33] hover:bg-[#104426] text-white text-xs font-medium cursor-pointer"
+                                  >
+                                    Verifikasi &amp; Selesai
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyAction === order.id_pesanan}
+                                    onClick={() => handleOrderStatus(order.id_pesanan, 'Batal')}
+                                    className="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-medium cursor-pointer"
+                                  >
+                                    Batal
+                                  </button>
+                                </>
+                              )}
+                              {order.status_pesanan !== 'Diproses' && order.pembayaran?.status_bayar !== 'Menunggu Verifikasi' && (
+                                <span className="text-xs text-[#52525B]">Terverifikasi</span>
+                              )}
                             </>
                           )}
-                          {order.status_pesanan !== 'Diproses' && (
+                        </td>
                             <button
                               type="button"
                               disabled={busyAction === order.id_pesanan}
@@ -785,29 +858,53 @@ export function AdminDashboardView({
                   </table>
                 </div>
 
-                {/* Query 10: Kinerja Karyawan */}
+                {/* Kinerja Karyawan (Hari Masuk Kerja per Bulan) */}
                 <div className="rounded-2xl border border-black/8 bg-white p-6 space-y-4">
-                  <h2 className="font-display font-semibold text-base text-[#18181B]">Kinerja Karyawan</h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display font-semibold text-base text-[#18181B]">Kinerja Karyawan</h2>
+                    <span className="text-xs text-[#52525B]">Kehadiran per Bulan</span>
+                  </div>
                   <table className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-black/8 text-[#52525B] text-left">
                         <th className="pb-2 font-medium">Nama Karyawan</th>
                         <th className="pb-2 font-medium">Jabatan</th>
-                        <th className="pb-2 font-medium text-right">Pesanan</th>
-                        <th className="pb-2 font-medium text-right">Total Omzet</th>
+                        <th className="pb-2 font-medium text-right">Hari Masuk / Bulan</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/6">
-                      {snapshot.sim1.kinerjaKaryawan.map((k) => (
-                        <tr key={k.id_karyawan}>
-                          <td className="py-2.5 font-medium text-[#18181B]">{k.nama_karyawan}</td>
-                          <td className="py-2.5 text-[#52525B]">{k.jabatan}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums">{k.jumlah_pesanan}</td>
-                          <td className="py-2.5 text-right font-mono tabular-nums font-semibold">
-                            {formatRupiah(k.total_omzet)}
-                          </td>
-                        </tr>
-                      ))}
+                      {snapshot.sim1.kinerjaKaryawan.map((k) => {
+                        const hariMasuk = attendanceMap[k.id_karyawan] ?? k.hari_masuk_kerja;
+                        return (
+                          <tr key={k.id_karyawan}>
+                            <td className="py-2.5 font-medium text-[#18181B]">{k.nama_karyawan}</td>
+                            <td className="py-2.5 text-[#52525B]">{k.jabatan}</td>
+                            <td className="py-2.5 text-right font-mono tabular-nums font-semibold">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => adjustAttendance(k.id_karyawan, k.hari_masuk_kerja, -1)}
+                                  className="w-6 h-6 rounded border border-black/15 bg-[#FAF8F5] hover:bg-[#EFEAE1] text-[#18181B] cursor-pointer"
+                                  aria-label={`Kurangi hari masuk ${k.nama_karyawan}`}
+                                >
+                                  -
+                                </button>
+                                <span className="min-w-[4.5rem] text-center text-[#165B33]">
+                                  {hariMasuk} / 30 hari
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => adjustAttendance(k.id_karyawan, k.hari_masuk_kerja, 1)}
+                                  className="w-6 h-6 rounded border border-black/15 bg-[#FAF8F5] hover:bg-[#EFEAE1] text-[#18181B] cursor-pointer"
+                                  aria-label={`Tambah hari masuk ${k.nama_karyawan}`}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

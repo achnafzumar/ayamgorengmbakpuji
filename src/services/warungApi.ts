@@ -291,6 +291,31 @@ export async function createOrder(input: {
   return data;
 }
 
+export async function updateOrderStaff(
+  idPesanan: string,
+  idKaryawan: string,
+  token: string
+): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('pesanan')
+      .update({ id_karyawan: idKaryawan })
+      .eq('id_pesanan', idPesanan);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const res = await fetch(`/api/orders/${encodeURIComponent(idPesanan)}/staff`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ id_karyawan: idKaryawan }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah staf pelayan pesanan');
+}
+
 export async function updateOrderStatus(idPesanan: string, status: StatusPesanan, token: string): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.from('pesanan').update({ status_pesanan: status }).eq('id_pesanan', idPesanan);
@@ -593,34 +618,55 @@ export async function bootstrapStaffPins(input: {
 }
 
 export async function verifyStaffPin(input: {
-  id_karyawan: string;
+  id_karyawan?: string;
   pin: string;
 }): Promise<{ token: string; employee: Karyawan }> {
   if (isSupabaseConfigured && supabase) {
-    const { data: employee, error: empErr } = await supabase
+    const { data: employees, error: empErr } = await supabase
       .from('karyawan')
       .select('*')
-      .eq('id_karyawan', input.id_karyawan)
-      .maybeSingle();
-    if (empErr || !employee) throw new Error(empErr?.message || 'Karyawan tidak ditemukan.');
+      .order('id_karyawan');
+    if (empErr) throw new Error(empErr.message);
 
+    const allStaff = (employees ?? []) as Karyawan[];
     const pinHash = await hashPinClient(input.pin);
-    const { data: cred, error: credErr } = await supabase
+
+    const { data: creds, error: credErr } = await supabase
       .from('staff_credentials')
-      .select('pin_hash')
-      .eq('id_karyawan', input.id_karyawan)
-      .maybeSingle();
+      .select('id_karyawan, pin_hash');
 
-    let storedHash = !credErr ? cred?.pin_hash : undefined;
-    if (credErr) {
-      storedHash = readLocalStaffPins()[input.id_karyawan];
+    const hashByStaff = new Map<string, string>();
+    if (!credErr && creds) {
+      for (const c of creds as Array<{ id_karyawan: string; pin_hash: string }>) {
+        hashByStaff.set(c.id_karyawan, c.pin_hash);
+      }
+    } else {
+      const localMap = readLocalStaffPins();
+      for (const [k, v] of Object.entries(localMap)) {
+        hashByStaff.set(k, v);
+      }
     }
 
-    if (!storedHash || storedHash !== pinHash) {
-      throw new Error('PIN salah untuk karyawan yang dipilih.');
+    if (input.id_karyawan) {
+      const employee = allStaff.find((e) => e.id_karyawan === input.id_karyawan);
+      if (!employee) throw new Error('Karyawan tidak ditemukan.');
+      if (hashByStaff.get(employee.id_karyawan) !== pinHash) {
+        throw new Error('PIN Toko salah.');
+      }
+      return { token: `supabase-staff-${employee.id_karyawan}`, employee };
     }
 
-    return { token: `supabase-staff-${employee.id_karyawan}`, employee: employee as Karyawan };
+    // Prioritaskan akun Kasir jika PIN Toko dipakai bersama
+    const prioritized = [
+      ...allStaff.filter((e) => e.jabatan === 'Kasir'),
+      ...allStaff.filter((e) => e.jabatan !== 'Kasir'),
+    ];
+    const matched = prioritized.find((e) => hashByStaff.get(e.id_karyawan) === pinHash);
+    if (!matched) {
+      throw new Error('PIN Toko salah. Silakan periksa kembali PIN Anda.');
+    }
+
+    return { token: `supabase-staff-${matched.id_karyawan}`, employee: matched };
   }
 
   const res = await fetch('/api/auth/pin', {
@@ -629,7 +675,7 @@ export async function verifyStaffPin(input: {
     body: JSON.stringify(input),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'PIN tidak valid');
+  if (!res.ok) throw new Error(data.error || 'PIN Toko tidak valid');
   return data;
 }
 

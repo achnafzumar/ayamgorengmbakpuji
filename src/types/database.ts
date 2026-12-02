@@ -153,6 +153,7 @@ export interface Sim1Analytics {
     jabatan: string;
     jumlah_pesanan: number;
     total_omzet: number;
+    hari_masuk_kerja: number;
   }>;
 }
 

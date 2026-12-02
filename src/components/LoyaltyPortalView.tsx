@@ -1,32 +1,34 @@
-import { useMemo, useState } from 'react';
-import { Award, Repeat, Search, UserCheck } from 'lucide-react';
+import { useMemo } from 'react';
+import { Award, Lock, LogIn, Repeat, UserCheck } from 'lucide-react';
 import type { Pelanggan, Pesanan } from '../types/database';
 import { formatDateId, formatRupiah } from '../services/warungApi';
 
 interface LoyaltyPortalViewProps {
   pelanggan: Pelanggan[];
   pesanan: Pesanan[];
+  loggedInCustomer: Pelanggan | null;
   initialPhone?: string;
   onReorder: (order: Pesanan) => void;
   onTrackOrder: (orderId: string) => void;
+  onNavigateAuth: () => void;
 }
 
 export function LoyaltyPortalView({
   pelanggan,
   pesanan,
-  initialPhone = '081234567801',
+  loggedInCustomer,
   onReorder,
   onTrackOrder,
+  onNavigateAuth,
 }: LoyaltyPortalViewProps) {
-  const [phoneInput, setPhoneInput] = useState(initialPhone);
-
   const selectedCustomer = useMemo(() => {
-    const q = phoneInput.trim().toLowerCase();
-    if (!q) return pelanggan[0] ?? null;
+    if (!loggedInCustomer) return null;
     return (
-      pelanggan.find((p) => p.no_hp.toLowerCase().includes(q) || p.nama_pelanggan.toLowerCase().includes(q)) ?? null
+      pelanggan.find(
+        (p) => p.id_pelanggan === loggedInCustomer.id_pelanggan || p.no_hp === loggedInCustomer.no_hp
+      ) ?? loggedInCustomer
     );
-  }, [pelanggan, phoneInput]);
+  }, [pelanggan, loggedInCustomer]);
 
   const customerOrders = useMemo(() => {
     if (!selectedCustomer) return [];
@@ -50,58 +52,45 @@ export function LoyaltyPortalView({
     return Array.from(map.values()).sort((a, b) => b.totalQty - a.totalQty);
   }, [customerOrders]);
 
+  if (!loggedInCustomer || !selectedCustomer) {
+    return (
+      <div className="max-w-lg mx-auto px-6 py-16">
+        <div className="rounded-2xl border border-black/8 bg-white p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-[#165B33]/10 text-[#165B33] mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="font-display font-bold text-xl text-[#18181B]">Poin Loyalitas Anda</h1>
+          <p className="text-sm text-[#52525B] leading-relaxed">
+            Untuk menjaga privasi pelanggan, Anda hanya dapat melihat poin loyalitas dan riwayat pesanan milik Anda sendiri. Silakan masuk atau daftar akun terlebih dahulu.
+          </p>
+          <button
+            type="button"
+            onClick={onNavigateAuth}
+            className="px-5 py-2.5 rounded-xl bg-[#165B33] hover:bg-[#104426] text-white text-sm font-display font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Masuk / Daftar Akun</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#165B33]">Strategi Customer Intimacy · SIM 2</p>
+          <p className="text-xs font-medium text-[#165B33]">Akun Saya · Poin Loyalitas</p>
           <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#18181B] mt-1">
             Portal Pelanggan &amp; Poin Loyalitas
           </h1>
           <p className="text-sm text-[#52525B] mt-1">
-            Mengenali pelanggan setia, riwayat menu favorit, dan poin diskon (10 poin = potongan Rp 5.000 saat checkout).
+            Pantau poin loyalitas, menu favorit, dan riwayat pesanan Anda (10 poin = potongan Rp 5.000 saat checkout).
           </p>
-        </div>
-
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-[#52525B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={phoneInput}
-            onChange={(e) => setPhoneInput(e.target.value)}
-            placeholder="Cari No. HP atau Nama..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-black/15 bg-white focus:outline-none focus:ring-2 focus:ring-[#165B33]/25 focus:border-[#165B33]"
-          />
         </div>
       </div>
 
-      {/* Quick Select Registered Customers */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-[#52525B]">Daftar Pelanggan:</span>
-        {pelanggan.slice(0, 6).map((pl) => (
-          <button
-            key={pl.id_pelanggan}
-            type="button"
-            onClick={() => setPhoneInput(pl.no_hp)}
-            className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              selectedCustomer?.id_pelanggan === pl.id_pelanggan
-                ? 'bg-[#165B33] text-white font-medium'
-                : 'bg-[#EFEAE1] text-[#18181B] hover:bg-[#E4DDD1]'
-            }`}
-          >
-            {pl.nama_pelanggan}
-          </button>
-        ))}
-      </div>
-
-      {!selectedCustomer ? (
-        <div className="rounded-2xl border border-black/8 bg-white p-12 text-center">
-          <p className="font-display font-semibold text-base text-[#18181B]">Pelanggan belum terdaftar</p>
-          <p className="text-sm text-[#52525B] mt-1">
-            Nomor HP baru akan otomatis terdaftar sebagai member loyalitas saat Anda melakukan checkout pesanan pertama.
-          </p>
-        </div>
-      ) : (
+      {!selectedCustomer ? null : (
         <div className="space-y-6">
           {/* Customer Summary Strip */}
           <div className="rounded-2xl border border-black/8 bg-white p-6 grid grid-cols-1 md:grid-cols-4 gap-6 items-center">

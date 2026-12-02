@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, LogIn, LogOut, MapPin, Phone, ShoppingBag, User, UserPlus } from 'lucide-react';
+import { Award, Lock, LogIn, LogOut, MapPin, Phone, ShoppingBag, User, UserPlus } from 'lucide-react';
 import type { Pelanggan } from '../types/database';
 import { loginCustomer, registerCustomer } from '../services/warungApi';
 
@@ -7,7 +7,7 @@ interface CustomerAuthViewProps {
   customerSession: Pelanggan | null;
   onAuthenticated: (customer: Pelanggan) => void;
   onLogout: () => void;
-  onNavigate: (view: 'menu' | 'loyalty') => void;
+  onNavigate: (view: 'menu' | 'loyalty' | 'admin') => void;
 }
 
 export function CustomerAuthView({
@@ -88,6 +88,17 @@ export function CustomerAuthView({
             <LogOut className="w-4 h-4" />
             <span>Keluar dari Akun</span>
           </button>
+
+          <div className="pt-4 border-t border-black/8 text-center">
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="w-full py-2.5 px-4 rounded-xl bg-[#18181B] hover:bg-black text-white text-xs font-display font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Masuk Dashboard Admin (PIN Toko)</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -248,6 +259,18 @@ export function CustomerAuthView({
             </span>
           </button>
         </form>
+
+        <div className="pt-4 border-t border-black/8 space-y-2 text-center">
+          <p className="text-xs text-[#52525B]">Khusus Penjual / Karyawan Warung</p>
+          <button
+            type="button"
+            onClick={() => onNavigate('admin')}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#18181B] hover:bg-black text-white text-xs font-display font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Masuk Dashboard Admin (PIN Toko)</span>
+          </button>
+        </div>
       </div>
     </div>
   );

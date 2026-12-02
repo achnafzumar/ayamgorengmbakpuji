@@ -395,41 +395,44 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Employee PIN Login
+  // Employee PIN Login (PIN Toko saja atau dengan id_karyawan)
   app.post('/api/auth/pin', (req, res) => {
     try {
       const idKaryawan = String(req.body?.id_karyawan || '').trim();
       const pin = String(req.body?.pin || '').trim();
-      if (!idKaryawan || !pin) {
-        res.status(400).json({ error: 'Pilih karyawan dan masukkan PIN.' });
+      if (!pin) {
+        res.status(400).json({ error: 'Masukkan PIN Toko.' });
         return;
       }
 
       const db = getDb();
-      const employee = db.prepare('SELECT * FROM karyawan WHERE id_karyawan = ?').get(idKaryawan) as
-        | Karyawan
-        | undefined;
-      if (!employee) {
-        res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
-        return;
-      }
-
       const envPins = parseEnvPinMap();
-      let storedHash: string | undefined = envPins[idKaryawan];
-      if (!storedHash) {
-        const row = db
-          .prepare('SELECT pin_hash FROM staff_credentials WHERE id_karyawan = ?')
-          .get(idKaryawan) as { pin_hash: string } | undefined;
-        storedHash = row?.pin_hash;
-      }
+      const dbCreds = db.prepare('SELECT id_karyawan, pin_hash FROM staff_credentials').all() as Array<{
+        id_karyawan: string;
+        pin_hash: string;
+      }>;
+      const dbMap = new Map(dbCreds.map((c) => [c.id_karyawan, c.pin_hash]));
 
-      if (!storedHash || !verifyPinHash(pin, storedHash)) {
-        res.status(401).json({ error: 'PIN salah untuk karyawan yang dipilih.' });
+      const allStaff = db.prepare('SELECT * FROM karyawan ORDER BY id_karyawan').all() as Karyawan[];
+      const candidates = idKaryawan
+        ? allStaff.filter((e) => e.id_karyawan === idKaryawan)
+        : [
+            ...allStaff.filter((e) => e.jabatan === 'Kasir'),
+            ...allStaff.filter((e) => e.jabatan !== 'Kasir'),
+          ];
+
+      const matched = candidates.find((emp) => {
+        const storedHash = envPins[emp.id_karyawan] ?? dbMap.get(emp.id_karyawan);
+        return Boolean(storedHash && verifyPinHash(pin, storedHash));
+      });
+
+      if (!matched) {
+        res.status(401).json({ error: 'PIN Toko salah.' });
         return;
       }
 
-      const token = signSessionToken(employee);
-      res.json({ token, employee });
+      const token = signSessionToken(matched);
+      res.json({ token, employee: matched });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Gagal verifikasi PIN' });
     }
@@ -460,6 +463,23 @@ export function createApiApp(): express.Express {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Gagal memperbarui PIN' });
+    }
+  });
+
+  // Admin: Assign / update staff serving an order
+  app.patch('/api/orders/:id/staff', requireStaffAuth, (req, res) => {
+    try {
+      const idKaryawan = String(req.body?.id_karyawan || '').trim();
+      if (!idKaryawan) {
+        res.status(400).json({ error: 'ID karyawan wajib diisi.' });
+        return;
+      }
+      const db = getDb();
+      db.prepare('UPDATE pesanan SET id_karyawan = ? WHERE id_pesanan = ?').run(idKaryawan, req.params.id);
+      broadcastEvent('order:updated', { id_pesanan: req.params.id, id_karyawan: idKaryawan });
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal memperbarui staf pesanan' });
     }
   });
 

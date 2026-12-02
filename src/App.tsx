@@ -146,7 +146,6 @@ export default function App() {
     { id: 'menu', label: 'Menu' },
     { id: 'track', label: 'Lacak Pesanan' },
     { id: 'loyalty', label: 'Pelanggan & Poin' },
-    { id: 'admin', label: 'Dashboard Admin' },
   ];
 
   return (
@@ -275,12 +274,14 @@ export default function App() {
             {view === 'track' && (
               <TrackOrderView
                 pesanan={snapshot.pesanan}
+                loggedInCustomer={customerSession}
                 initialOrderId={trackOrderId}
                 onReorder={handleReorder}
                 onOpenCustomer={(phone) => {
                   if (phone) setLoyaltyPhone(phone);
                   navigate('loyalty');
                 }}
+                onNavigateAuth={() => navigate('auth')}
               />
             )}
 
@@ -288,12 +289,14 @@ export default function App() {
               <LoyaltyPortalView
                 pelanggan={snapshot.pelanggan}
                 pesanan={snapshot.pesanan}
+                loggedInCustomer={customerSession}
                 initialPhone={loyaltyPhone}
                 onReorder={handleReorder}
                 onTrackOrder={(orderId) => {
                   setTrackOrderId(orderId);
                   navigate('track');
                 }}
+                onNavigateAuth={() => navigate('auth')}
               />
             )}
 
