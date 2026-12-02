@@ -663,17 +663,17 @@ export function AdminDashboardView({
                               {order.status_pesanan !== 'Diproses' && order.pembayaran?.status_bayar !== 'Menunggu Verifikasi' && (
                                 <span className="text-xs text-[#52525B]">Terverifikasi</span>
                               )}
+                              {order.status_pesanan !== 'Diproses' && (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === order.id_pesanan}
+                                  onClick={() => handleOrderStatus(order.id_pesanan, 'Diproses')}
+                                  className="px-2.5 py-1 rounded-lg border border-black/15 text-[#52525B] hover:text-[#18181B] text-xs cursor-pointer"
+                                >
+                                  Proses Ulang
+                                </button>
+                              )}
                             </>
-                          )}
-                        </td>
-                            <button
-                              type="button"
-                              disabled={busyAction === order.id_pesanan}
-                              onClick={() => handleOrderStatus(order.id_pesanan, 'Diproses')}
-                              className="px-2.5 py-1 rounded-lg border border-black/15 text-[#52525B] hover:text-[#18181B] text-xs cursor-pointer"
-                            >
-                              Proses Ulang
-                            </button>
                           )}
                         </td>
                       </tr>
