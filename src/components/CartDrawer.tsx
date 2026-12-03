@@ -9,6 +9,7 @@ interface CartDrawerProps {
   onClose: () => void;
   cart: CartItem[];
   karyawan: Karyawan[];
+  kasirId?: string;
   pelangganList: Pelanggan[];
   loggedInCustomer?: Pelanggan | null;
   onUpdateQty: (idMenu: string, delta: number) => void;
@@ -21,6 +22,7 @@ export function CartDrawer({
   onClose,
   cart,
   karyawan,
+  kasirId,
   pelangganList,
   loggedInCustomer,
   onUpdateQty,
@@ -33,7 +35,7 @@ export function CartDrawer({
   const [tipePesanan, setTipePesanan] = useState<TipePesanan>('Makan di tempat');
   const [nomorMeja, setNomorMeja] = useState('Meja 01');
   const [nomorPengambilan, setNomorPengambilan] = useState(() => `AMB-${100 + Math.floor(Math.random() * 900)}`);
-  const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>('QRIS');
+  const [metodeBayar, setMetodeBayar] = useState<MetodeBayar>('Tunai');
   const [catatan, setCatatan] = useState('');
   const [tukarPoin, setTukarPoin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,10 +67,9 @@ export function CartDrawer({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
-    if (!nama.trim() || !noHp.trim()) {
-      setError('Mohon isi nama lengkap dan nomor HP terlebih dahulu.');
-      return;
-    }
+    // Pelanggan yang tidak memberi nama/HP dicatat sebagai "Pelanggan Umum"
+    const namaFinal = nama.trim() || 'Pelanggan Umum';
+    const hpFinal = noHp.trim() || '0000000000';
     if (tipePesanan === 'Antar' && !alamat.trim()) {
       setError('Alamat pengantaran wajib diisi untuk pesanan Antar.');
       return;
@@ -93,12 +94,12 @@ export function CartDrawer({
     setError('');
     try {
       const result = await createOrder({
-        nama_pelanggan: nama.trim(),
-        no_hp: noHp.trim(),
+        nama_pelanggan: namaFinal,
+        no_hp: hpFinal,
         alamat: alamatPayload,
         tipe_pesanan: tipePesanan,
         metode_bayar: metodeBayar,
-        id_karyawan: karyawan.find((k) => k.jabatan === 'Kasir')?.id_karyawan || 'KRY01',
+        id_karyawan: kasirId || karyawan.find((k) => k.jabatan === 'Kasir')?.id_karyawan || 'KRY01',
         catatan: catatanParts.join(' · '),
         tukar_poin: tukarPoin && eligibleDiscount,
         items: cart.map((c) => ({ id_menu: c.menu.id_menu, jumlah: c.jumlah })),
@@ -215,14 +216,13 @@ export function CartDrawer({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-[#52525B] mb-1">No. HP / WhatsApp</label>
+                    <label className="block text-xs text-[#52525B] mb-1">No. HP / WhatsApp (untuk poin)</label>
                     <input
                       type="tel"
                       value={noHp}
                       onChange={(e) => setNoHp(e.target.value)}
-                      placeholder="081234567801"
+                      placeholder="Kosongkan jika tidak ada"
                       className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
-                      required
                     />
                   </div>
                   <div>
@@ -231,9 +231,8 @@ export function CartDrawer({
                       type="text"
                       value={nama}
                       onChange={(e) => setNama(e.target.value)}
-                      placeholder="Nama Anda"
+                      placeholder="Kosong = Pelanggan Umum"
                       className="w-full px-3 py-2 text-sm rounded-lg border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
-                      required
                     />
                   </div>
                 </div>
