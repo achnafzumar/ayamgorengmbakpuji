@@ -9,7 +9,8 @@ interface CartDrawerProps {
   onClose: () => void;
   cart: CartItem[];
   karyawan: Karyawan[];
-  kasirId?: string;
+  servedBy: string;
+  onServedByChange: (id: string) => void;
   pelangganList: Pelanggan[];
   loggedInCustomer?: Pelanggan | null;
   onUpdateQty: (idMenu: string, delta: number) => void;
@@ -22,7 +23,8 @@ export function CartDrawer({
   onClose,
   cart,
   karyawan,
-  kasirId,
+  servedBy,
+  onServedByChange,
   pelangganList,
   loggedInCustomer,
   onUpdateQty,
@@ -67,6 +69,10 @@ export function CartDrawer({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    if (!servedBy) {
+      setError('Pilih karyawan pada kolom "Dilayani oleh" terlebih dahulu.');
+      return;
+    }
     // Pelanggan yang tidak memberi nama/HP dicatat sebagai "Pelanggan Umum"
     const namaFinal = nama.trim() || 'Pelanggan Umum';
     const hpFinal = noHp.trim() || '0000000000';
@@ -99,7 +105,7 @@ export function CartDrawer({
         alamat: alamatPayload,
         tipe_pesanan: tipePesanan,
         metode_bayar: metodeBayar,
-        id_karyawan: kasirId || karyawan.find((k) => k.jabatan === 'Kasir')?.id_karyawan || 'KRY01',
+        id_karyawan: servedBy,
         catatan: catatanParts.join(' · '),
         tukar_poin: tukarPoin && eligibleDiscount,
         items: cart.map((c) => ({ id_menu: c.menu.id_menu, jumlah: c.jumlah })),
@@ -185,6 +191,27 @@ export function CartDrawer({
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* Dilayani oleh */}
+              <div>
+                <label htmlFor="cart-dilayani-oleh" className="block text-sm font-medium text-[#18181B] mb-2">
+                  Dilayani oleh
+                </label>
+                <select
+                  id="cart-dilayani-oleh"
+                  value={servedBy}
+                  onChange={(e) => onServedByChange(e.target.value)}
+                  required
+                  className="w-full px-3 py-2.5 text-sm rounded-xl border border-black/15 bg-white focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
+                >
+                  <option value="">Pilih karyawan…</option>
+                  {karyawan.map((k) => (
+                    <option key={k.id_karyawan} value={k.id_karyawan}>
+                      {k.nama_karyawan}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Service Type */}

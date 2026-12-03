@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  Karyawan,
   MenuItem,
   MetodeBayar,
   StatusPesanan,
@@ -31,7 +30,6 @@ import {
   formatRupiah,
   recordMaterialPurchase,
   updateMenuItem,
-  updateOrderStaff,
   updateOrderStatus,
   updateStaffPin,
   verifyOrderPayment,
@@ -41,7 +39,6 @@ type AdminTab = 'orders' | 'menu' | 'sim1' | 'sim2' | 'people';
 
 interface AdminDashboardViewProps {
   snapshot: WarungSnapshot;
-  employee: Karyawan;
   token: string;
   realtimeConnected: boolean;
   onLogout: () => void;
@@ -50,7 +47,6 @@ interface AdminDashboardViewProps {
 
 export function AdminDashboardView({
   snapshot,
-  employee,
   token,
   realtimeConnected,
   onLogout,
@@ -68,6 +64,7 @@ export function AdminDashboardView({
   const [posPhone, setPosPhone] = useState('');
   const [posTipe, setPosTipe] = useState<TipePesanan>('Makan di tempat');
   const [posMetode, setPosMetode] = useState<MetodeBayar>('Tunai');
+  const [posStaffId, setPosStaffId] = useState('');
   const [posMenuId, setPosMenuId] = useState(snapshot.menu[0]?.id_menu ?? 'MNU01');
   const [posQty, setPosQty] = useState(1);
 
@@ -94,7 +91,7 @@ export function AdminDashboardView({
   const [supAlamat, setSupAlamat] = useState('');
 
   // PIN Update State
-  const [pinTargetId, setPinTargetId] = useState(employee.id_karyawan);
+  const [pinTargetId, setPinTargetId] = useState(snapshot.karyawan[0]?.id_karyawan ?? '');
   const [newPinValue, setNewPinValue] = useState('');
 
   // Staff Monthly Attendance State (hari masuk kerja dalam sebulan)
@@ -108,7 +105,6 @@ export function AdminDashboardView({
     return {};
   });
 
-  const isKasir = employee.jabatan === 'Kasir';
 
   const adjustAttendance = (idKaryawan: string, baseDays: number, delta: number) => {
     setAttendanceMap((prev) => {
@@ -142,24 +138,7 @@ export function AdminDashboardView({
     });
   }, [snapshot.pesanan, orderFilter, orderSearch]);
 
-  const handleAssignStaff = async (idPesanan: string, idKaryawan: string) => {
-    setBusyAction(idPesanan);
-    try {
-      await updateOrderStaff(idPesanan, idKaryawan, token);
-      notify('ok', `Staf pelayan untuk ${idPesanan} berhasil diperbarui.`);
-      await onRefresh();
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal mengubah staf pelayan');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleOrderStatus = async (idPesanan: string, status: StatusPesanan) => {
-    if (!isKasir) {
-      notify('err', 'Hanya Kasir yang dapat memverifikasi dan menyelesaikan pesanan pembeli.');
-      return;
-    }
     setBusyAction(idPesanan);
     try {
       await updateOrderStatus(idPesanan, status, token);
@@ -173,10 +152,6 @@ export function AdminDashboardView({
   };
 
   const handleVerifyPay = async (idPesanan: string) => {
-    if (!isKasir) {
-      notify('err', 'Hanya Kasir yang dapat memverifikasi pembayaran pesanan.');
-      return;
-    }
     setBusyAction(idPesanan);
     try {
       await verifyOrderPayment(idPesanan, 'Lunas', token);
@@ -199,7 +174,7 @@ export function AdminDashboardView({
         alamat: posTipe === 'Makan di tempat' ? 'Meja Warung' : 'Ambil di Kasir',
         tipe_pesanan: posTipe,
         metode_bayar: posMetode,
-        id_karyawan: employee.id_karyawan,
+        id_karyawan: posStaffId,
         items: [{ id_menu: posMenuId, jumlah: posQty }],
       });
       setShowPosModal(false);
@@ -418,14 +393,6 @@ export function AdminDashboardView({
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Sidebar Navigation (240px on desktop) */}
         <aside className="w-full lg:w-60 shrink-0 rounded-2xl border border-black/8 bg-white p-4 space-y-4">
-          <div className="pb-3 border-b border-black/8">
-            <p className="text-xs text-[#52525B]">Masuk sebagai</p>
-            <p className="font-display font-bold text-sm text-[#18181B] mt-0.5">{employee.nama_karyawan}</p>
-            <p className="text-xs text-[#165B33] font-medium">
-              {employee.jabatan} · {employee.id_karyawan}
-            </p>
-          </div>
-
           <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
             {navItems.map((item) => {
               const Icon = item.Icon;
@@ -571,21 +538,6 @@ export function AdminDashboardView({
                         <td className="py-3.5 px-4 align-top">
                           <p className="font-medium text-xs text-[#18181B]">{order.nama_pelanggan}</p>
                           <p className="text-xs text-[#52525B] mt-0.5">{order.tipe_pesanan}</p>
-                          <div className="mt-1.5">
-                            <label className="block text-[10px] text-[#52525B] mb-0.5">Dilayani Oleh:</label>
-                            <select
-                              value={order.id_karyawan}
-                              disabled={busyAction === order.id_pesanan}
-                              onChange={(e) => handleAssignStaff(order.id_pesanan, e.target.value)}
-                              className="px-2 py-1 text-[11px] rounded-md border border-black/15 bg-[#FAF8F5] text-[#18181B]"
-                            >
-                              {snapshot.karyawan.map((k) => (
-                                <option key={k.id_karyawan} value={k.id_karyawan}>
-                                  {k.nama_karyawan} ({k.jabatan})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
                         </td>
                         <td className="py-3.5 px-4 align-top max-w-xs">
                           <p className="text-xs text-[#18181B]">
@@ -624,12 +576,7 @@ export function AdminDashboardView({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 align-top text-right whitespace-nowrap space-x-1.5">
-                          {!isKasir ? (
-                            <span className="inline-block px-2.5 py-1 rounded-lg bg-[#F3EFE8] text-[#52525B] text-[11px]">
-                              Verifikasi khusus Kasir
-                            </span>
-                          ) : (
-                            <>
+                          <>
                               {order.pembayaran?.status_bayar === 'Menunggu Verifikasi' && (
                                 <button
                                   type="button"
@@ -673,8 +620,7 @@ export function AdminDashboardView({
                                   Proses Ulang
                                 </button>
                               )}
-                            </>
-                          )}
+                          </>
                         </td>
                       </tr>
                     ))}
@@ -1270,6 +1216,20 @@ export function AdminDashboardView({
                 onChange={(e) => setPosPhone(e.target.value)}
                 className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
               />
+              <select
+                value={posStaffId}
+                onChange={(e) => setPosStaffId(e.target.value)}
+                required
+                aria-label="Dilayani oleh"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
+              >
+                <option value="">Dilayani oleh…</option>
+                {snapshot.karyawan.map((k) => (
+                  <option key={k.id_karyawan} value={k.id_karyawan}>
+                    {k.nama_karyawan}
+                  </option>
+                ))}
+              </select>
               <div className="grid grid-cols-3 gap-2">
                 <select
                   value={posMenuId}

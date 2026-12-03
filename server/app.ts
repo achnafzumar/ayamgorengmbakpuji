@@ -447,10 +447,6 @@ export function createApiApp(): express.Express {
         res.status(400).json({ error: 'PIN baru harus 4 hingga 8 digit angka.' });
         return;
       }
-      if (req.staff?.jabatan !== 'Pemilik' && req.staff?.id_karyawan !== targetId) {
-        res.status(403).json({ error: 'Hanya Pemilik yang dapat mengubah PIN karyawan lain.' });
-        return;
-      }
       const db = getDb();
       const exists = db.prepare('SELECT 1 FROM karyawan WHERE id_karyawan = ?').get(targetId);
       if (!exists) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CartItem, Karyawan, MenuItem, WarungSnapshot } from './types/database';
+import type { CartItem, MenuItem, WarungSnapshot } from './types/database';
 import { fetchSnapshot, subscribeRealtime } from './services/warungApi';
 import { AdminPinGate } from './components/AdminPinGate';
 import { AdminDashboardView } from './components/AdminDashboardView';
@@ -10,7 +10,9 @@ type StaffView = 'kasir' | 'dashboard';
 
 export default function App() {
   // Sesi staf hanya disimpan di memori React (tidak di localStorage)
-  const [staffSession, setStaffSession] = useState<{ token: string; employee: Karyawan } | null>(null);
+  const [staffSession, setStaffSession] = useState<{ token: string } | null>(null);
+  // Karyawan yang melayani pesanan — diisi manual oleh kasir di keranjang/checkout
+  const [servedBy, setServedBy] = useState('');
   const [view, setView] = useState<StaffView>('kasir');
   const [snapshot, setSnapshot] = useState<WarungSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,6 +58,7 @@ export default function App() {
     setStaffSession(null);
     setSnapshot(null);
     setCart([]);
+    setServedBy('');
     setCartOpen(false);
     setView('kasir');
   };
@@ -103,9 +106,6 @@ export default function App() {
                 ))}
               </nav>
               <div className="flex items-center gap-3 text-xs">
-                <span className="hidden sm:inline text-[#52525B]">
-                  {staffSession.employee.nama_karyawan} · {staffSession.employee.jabatan}
-                </span>
                 <button type="button" onClick={handleLogout} className="px-3.5 py-2 rounded-xl border border-black/15 bg-white font-semibold cursor-pointer">
                   Keluar
                 </button>
@@ -123,7 +123,7 @@ export default function App() {
 
       <main className="flex-1">
         {!staffSession ? (
-          <AdminPinGate onAuthenticated={(session) => setStaffSession(session)} />
+          <AdminPinGate onAuthenticated={(session) => setStaffSession({ token: session.token })} />
         ) : loading && !snapshot ? (
           <p className="max-w-6xl mx-auto px-6 py-16 text-sm text-[#52525B]">Memuat data warung…</p>
         ) : error && !snapshot ? (
@@ -139,6 +139,9 @@ export default function App() {
             <KasirView
               kategori={snapshot.kategori}
               menu={snapshot.menu}
+              karyawan={snapshot.karyawan}
+              servedBy={servedBy}
+              onServedByChange={setServedBy}
               cart={cart}
               onAddToCart={handleAddToCart}
               onUpdateQty={handleUpdateQty}
@@ -147,7 +150,6 @@ export default function App() {
           ) : (
             <AdminDashboardView
               snapshot={snapshot}
-              employee={staffSession.employee}
               token={staffSession.token}
               realtimeConnected={realtimeConnected}
               onLogout={handleLogout}
@@ -163,7 +165,8 @@ export default function App() {
           onClose={() => setCartOpen(false)}
           cart={cart}
           karyawan={snapshot.karyawan}
-          kasirId={staffSession.employee.id_karyawan}
+          servedBy={servedBy}
+          onServedByChange={setServedBy}
           pelangganList={snapshot.pelanggan}
           onUpdateQty={handleUpdateQty}
           onClearCart={() => setCart([])}

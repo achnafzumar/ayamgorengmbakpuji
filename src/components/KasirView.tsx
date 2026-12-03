@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Minus, Plus, Search, ShoppingBag } from 'lucide-react';
-import type { CartItem, KategoriMenu, MenuItem } from '../types/database';
+import type { CartItem, Karyawan, KategoriMenu, MenuItem } from '../types/database';
 import { formatRupiah } from '../services/warungApi';
 import { MenuVisual } from './MenuVisual';
 
 interface KasirViewProps {
   kategori: KategoriMenu[];
   menu: MenuItem[];
+  karyawan: Karyawan[];
+  servedBy: string;
+  onServedByChange: (id: string) => void;
   cart: CartItem[];
   onAddToCart: (item: MenuItem) => void;
   onUpdateQty: (idMenu: string, delta: number) => void;
   onCheckout: () => void;
 }
 
-export function KasirView({ kategori, menu, cart, onAddToCart, onUpdateQty, onCheckout }: KasirViewProps) {
+export function KasirView({ kategori, menu, karyawan, servedBy, onServedByChange, cart, onAddToCart, onUpdateQty, onCheckout }: KasirViewProps) {
   const [kat, setKat] = useState('ALL');
   const [q, setQ] = useState('');
 
@@ -111,13 +114,31 @@ export function KasirView({ kategori, menu, cart, onAddToCart, onUpdateQty, onCh
             ))}
           </ul>
         )}
+        <div className="mt-4">
+          <label htmlFor="kasir-dilayani-oleh" className="block text-xs font-medium text-[#52525B] mb-1.5">
+            Dilayani oleh
+          </label>
+          <select
+            id="kasir-dilayani-oleh"
+            value={servedBy}
+            onChange={(e) => onServedByChange(e.target.value)}
+            className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5] focus:outline-none focus:ring-2 focus:ring-[#165B33]/30 focus:border-[#165B33]"
+          >
+            <option value="">Pilih karyawan…</option>
+            {karyawan.map((k) => (
+              <option key={k.id_karyawan} value={k.id_karyawan}>
+                {k.nama_karyawan}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="mt-4 pt-4 border-t border-black/10 flex items-center justify-between">
           <span className="text-sm text-[#52525B]">{count} item</span>
           <span className="font-display font-bold font-mono tabular-nums">{formatRupiah(total)}</span>
         </div>
         <button
           type="button"
-          disabled={cart.length === 0}
+          disabled={cart.length === 0 || !servedBy}
           onClick={onCheckout}
           className="mt-4 w-full py-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 disabled:cursor-not-allowed text-white text-sm font-display font-semibold cursor-pointer"
         >
