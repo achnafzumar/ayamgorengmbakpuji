@@ -15,15 +15,12 @@ import {
 } from 'lucide-react';
 import type {
   MenuItem,
-  MetodeBayar,
   StatusPesanan,
   StatusStok,
-  TipePesanan,
   WarungSnapshot,
 } from '../types/database';
 import {
   createMenuItem,
-  createOrder,
   createSupplier,
   deleteMenuItem,
   formatDateId,
@@ -31,7 +28,6 @@ import {
   recordMaterialPurchase,
   updateMenuItem,
   updateOrderStatus,
-  updateStaffPin,
   verifyOrderPayment,
 } from '../services/warungApi';
 
@@ -58,16 +54,6 @@ export function AdminDashboardView({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // POS Modal State
-  const [showPosModal, setShowPosModal] = useState(false);
-  const [posName, setPosName] = useState('');
-  const [posPhone, setPosPhone] = useState('');
-  const [posTipe, setPosTipe] = useState<TipePesanan>('Makan di tempat');
-  const [posMetode, setPosMetode] = useState<MetodeBayar>('Tunai');
-  const [posStaffId, setPosStaffId] = useState('');
-  const [posMenuId, setPosMenuId] = useState(snapshot.menu[0]?.id_menu ?? 'MNU01');
-  const [posQty, setPosQty] = useState(1);
-
   // Menu Form State
   const [showMenuForm, setShowMenuForm] = useState(false);
   const [editingMenu, setEditingMenu] = useState<MenuItem | null>(null);
@@ -89,10 +75,6 @@ export function AdminDashboardView({
   const [supKat, setSupKat] = useState('');
   const [supHp, setSupHp] = useState('');
   const [supAlamat, setSupAlamat] = useState('');
-
-  // PIN Update State
-  const [pinTargetId, setPinTargetId] = useState(snapshot.karyawan[0]?.id_karyawan ?? '');
-  const [newPinValue, setNewPinValue] = useState('');
 
   // Staff Monthly Attendance State (hari masuk kerja dalam sebulan)
   const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>(() => {
@@ -159,32 +141,6 @@ export function AdminDashboardView({
       notify('ok', `Pembayaran ${idPesanan} ditandai Lunas.`);
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Gagal memverifikasi pembayaran');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleQuickPosSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusyAction('pos');
-    try {
-      const res = await createOrder({
-        nama_pelanggan: posName.trim() || 'Pelanggan Tunai',
-        no_hp: posPhone.trim() || '080000000001',
-        alamat: posTipe === 'Makan di tempat' ? 'Meja Warung' : 'Ambil di Kasir',
-        tipe_pesanan: posTipe,
-        metode_bayar: posMetode,
-        id_karyawan: posStaffId,
-        items: [{ id_menu: posMenuId, jumlah: posQty }],
-      });
-      setShowPosModal(false);
-      setPosName('');
-      setPosPhone('');
-      setPosQty(1);
-      await onRefresh();
-      notify('ok', `Pesanan kasir ${res.id_pesanan} berhasil dicatat.`);
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal membuat pesanan kasir');
     } finally {
       setBusyAction(null);
     }
@@ -366,20 +322,6 @@ export function AdminDashboardView({
     }
   };
 
-  const handleUpdatePin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusyAction('pin');
-    try {
-      await updateStaffPin({ id_karyawan: pinTargetId, pin: newPinValue }, token);
-      setNewPinValue('');
-      notify('ok', 'PIN karyawan berhasil diperbarui.');
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Gagal memperbarui PIN');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const navItems: Array<{ id: AdminTab; label: string; Icon: typeof ClipboardList }> = [
     { id: 'orders', label: 'Live Pesanan', Icon: ClipboardList },
     { id: 'menu', label: 'Menu & Stok', Icon: Utensils },
@@ -448,16 +390,6 @@ export function AdminDashboardView({
             </div>
 
             <div className="flex items-center gap-3">
-              {activeTab === 'orders' && (
-                <button
-                  type="button"
-                  onClick={() => setShowPosModal(true)}
-                  className="px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-display font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Pesanan Kasir (POS)</span>
-                </button>
-              )}
               {activeTab === 'menu' && (
                 <button
                   type="button"
@@ -1136,7 +1068,7 @@ export function AdminDashboardView({
 
               <div className="lg:col-span-5 rounded-2xl border border-black/8 bg-white p-6 space-y-5">
                 <h2 className="font-display font-semibold text-base text-[#18181B]">
-                  Daftar Karyawan &amp; Pengaturan PIN
+                  Daftar Karyawan
                 </h2>
                 <div className="divide-y divide-black/8 text-xs">
                   {snapshot.karyawan.map((k) => (
@@ -1151,138 +1083,11 @@ export function AdminDashboardView({
                     </div>
                   ))}
                 </div>
-
-                <form onSubmit={handleUpdatePin} className="pt-4 border-t border-black/8 space-y-3">
-                  <p className="text-xs font-medium text-[#18181B]">Perbarui PIN Karyawan</p>
-                  <select
-                    value={pinTargetId}
-                    onChange={(e) => setPinTargetId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-black/15 bg-[#FAF8F5]"
-                  >
-                    {snapshot.karyawan.map((k) => (
-                      <option key={k.id_karyawan} value={k.id_karyawan}>
-                        {k.nama_karyawan} ({k.jabatan})
-                      </option>
-                    ))}
-                  </select>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={8}
-                      value={newPinValue}
-                      onChange={(e) => setNewPinValue(e.target.value.replace(/\D/g, ''))}
-                      placeholder="PIN baru (4–8 digit)"
-                      className="flex-1 px-3 py-2 text-xs font-mono rounded-xl border border-black/15 bg-[#FAF8F5]"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      disabled={busyAction === 'pin'}
-                      className="px-4 py-2 rounded-xl bg-[#165B33] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      Simpan
-                    </button>
-                  </div>
-                </form>
               </div>
             </div>
           )}
         </div>
       </div>
-
-      {/* Modal: POS Quick Order */}
-      {showPosModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white border border-black/10 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-base text-[#18181B]">Catat Pesanan Kasir (POS)</h3>
-              <button type="button" onClick={() => setShowPosModal(false)} className="text-[#52525B] hover:text-[#18181B]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleQuickPosSubmit} className="space-y-3">
-              <input
-                type="text"
-                placeholder="Nama Pelanggan (opsional)"
-                value={posName}
-                onChange={(e) => setPosName(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-              />
-              <input
-                type="tel"
-                placeholder="No. HP (opsional)"
-                value={posPhone}
-                onChange={(e) => setPosPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-              />
-              <select
-                value={posStaffId}
-                onChange={(e) => setPosStaffId(e.target.value)}
-                required
-                aria-label="Dilayani oleh"
-                className="w-full px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-              >
-                <option value="">Dilayani oleh…</option>
-                {snapshot.karyawan.map((k) => (
-                  <option key={k.id_karyawan} value={k.id_karyawan}>
-                    {k.nama_karyawan}
-                  </option>
-                ))}
-              </select>
-              <div className="grid grid-cols-3 gap-2">
-                <select
-                  value={posMenuId}
-                  onChange={(e) => setPosMenuId(e.target.value)}
-                  className="col-span-2 px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-                >
-                  {snapshot.menu
-                    .filter((m) => m.status_stok === 'Tersedia')
-                    .map((m) => (
-                      <option key={m.id_menu} value={m.id_menu}>
-                        {m.nama_menu} ({formatRupiah(m.harga)})
-                      </option>
-                    ))}
-                </select>
-                <input
-                  type="number"
-                  min={1}
-                  value={posQty}
-                  onChange={(e) => setPosQty(Math.max(1, Number(e.target.value)))}
-                  className="px-3 py-2 text-sm font-mono rounded-xl border border-black/15 bg-[#FAF8F5]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={posTipe}
-                  onChange={(e) => setPosTipe(e.target.value as TipePesanan)}
-                  className="px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-                >
-                  <option value="Makan di tempat">Makan di tempat</option>
-                  <option value="Bawa pulang">Bawa pulang</option>
-                  <option value="Antar">Antar</option>
-                </select>
-                <select
-                  value={posMetode}
-                  onChange={(e) => setPosMetode(e.target.value as MetodeBayar)}
-                  className="px-3 py-2 text-sm rounded-xl border border-black/15 bg-[#FAF8F5]"
-                >
-                  <option value="Tunai">Tunai</option>
-                  <option value="QRIS">QRIS</option>
-                  <option value="Transfer">Transfer</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                disabled={busyAction === 'pos'}
-                className="w-full py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-display font-semibold cursor-pointer"
-              >
-                {busyAction === 'pos' ? 'Menyimpan...' : 'Simpan Pesanan Kasir'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Modal: Create / Edit Menu */}
       {showMenuForm && (
