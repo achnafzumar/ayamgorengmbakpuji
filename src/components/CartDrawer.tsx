@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { CartItem, Karyawan, MetodeBayar, Pelanggan, TipePesanan } from '../types/database';
 import { createOrder, formatRupiah } from '../services/warungApi';
@@ -41,6 +41,7 @@ export function CartDrawer({
   const [catatan, setCatatan] = useState('');
   const [tukarPoin, setTukarPoin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   const [error, setError] = useState('');
 
   const matchedCustomer = pelangganList.find((p) => p.no_hp === noHp.trim());
@@ -68,7 +69,7 @@ export function CartDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (cart.length === 0) return;
+    if (cart.length === 0 || submitLock.current) return;
     if (!servedBy) {
       setError('Pilih karyawan pada kolom "Dilayani oleh" terlebih dahulu.');
       return;
@@ -96,6 +97,7 @@ export function CartDrawer({
         ? alamat.trim()
         : loggedInCustomer?.alamat || matchedCustomer?.alamat || (tipePesanan === 'Makan di tempat' ? nomorMeja : `Ambil di Warung (${nomorPengambilan})`);
 
+    submitLock.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -118,6 +120,7 @@ export function CartDrawer({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim pesanan');
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };

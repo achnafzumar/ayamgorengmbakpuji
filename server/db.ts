@@ -547,15 +547,19 @@ export function createOrderInDb(
     const cleanName = input.nama_pelanggan.trim();
     const cleanAddress = input.alamat.trim() || 'Makan di tempat — Warung Mbak Puji';
 
-    let existingCustomer = db
-      .prepare('SELECT * FROM pelanggan WHERE no_hp = ?')
-      .get(cleanPhone) as Pelanggan | undefined;
+    // Nomor HP kosong / placeholder (0000000000) bukan identitas: selalu buat pelanggan baru,
+    // supaya nama pelanggan lain tidak tertimpa. Untuk HP asli, cocokkan HP + nama.
+    const hasRealPhone = /[1-9]/.test(cleanPhone);
+    let existingCustomer = hasRealPhone
+      ? (db
+          .prepare('SELECT * FROM pelanggan WHERE no_hp = ? AND LOWER(TRIM(nama_pelanggan)) = LOWER(?)')
+          .get(cleanPhone, cleanName) as Pelanggan | undefined)
+      : undefined;
 
     let idPelanggan: string;
     if (existingCustomer) {
       idPelanggan = existingCustomer.id_pelanggan;
-      db.prepare('UPDATE pelanggan SET nama_pelanggan = ?, alamat = ? WHERE id_pelanggan = ?').run(
-        cleanName || existingCustomer.nama_pelanggan,
+      db.prepare('UPDATE pelanggan SET alamat = ? WHERE id_pelanggan = ?').run(
         cleanAddress || existingCustomer.alamat,
         idPelanggan
       );

@@ -181,14 +181,20 @@ export async function createOrder(input: {
   if (isSupabaseConfigured && supabase) {
     const snap = await fetchSnapshot();
     const cleanPhone = input.no_hp.trim();
-    const existingCust = snap.pelanggan.find((p) => p.no_hp === cleanPhone);
+    const cleanName = input.nama_pelanggan.trim();
+    // HP kosong / placeholder bukan identitas: selalu buat pelanggan baru agar nama tidak tertimpa.
+    const hasRealPhone = /[1-9]/.test(cleanPhone);
+    const existingCust = hasRealPhone
+      ? snap.pelanggan.find(
+          (p) => p.no_hp === cleanPhone && p.nama_pelanggan.trim().toLowerCase() === cleanName.toLowerCase()
+        )
+      : undefined;
     let idPelanggan = existingCust?.id_pelanggan;
 
     if (idPelanggan) {
       await supabase
         .from('pelanggan')
         .update({
-          nama_pelanggan: input.nama_pelanggan.trim(),
           alamat: input.alamat.trim() || existingCust?.alamat || 'Makan di tempat',
         })
         .eq('id_pelanggan', idPelanggan);
