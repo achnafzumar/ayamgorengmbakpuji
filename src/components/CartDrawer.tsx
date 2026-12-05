@@ -374,7 +374,7 @@ export function CartDrawer({
                     <p className="font-display font-semibold text-[#18181B]">Transfer Bank BRI · Warung Mbak Puji</p>
                     <p className="font-mono tabular-nums text-[#165B33] font-semibold">1234-01-009876-53-1</p>
                     <p className="text-xs text-[#52525B]">
-                      a.n. Puji Rahayu · Nominal tepat <span className="font-mono font-semibold">{formatRupiah(finalTotal)}</span>
+                      Nominal tepat <span className="font-mono font-semibold">{formatRupiah(finalTotal)}</span>
                     </p>
                   </div>
                 )}
