@@ -107,6 +107,9 @@ export function AdminDashboardView({
     setTimeout(() => setFeedback(null), 4000);
   };
 
+  const namaKaryawan = (id?: string | null) =>
+    snapshot.karyawan.find((k) => k.id_karyawan === id)?.nama_karyawan ?? '-';
+
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
     return snapshot.pesanan.filter((p) => {
@@ -115,10 +118,11 @@ export function AdminDashboardView({
         !q ||
         p.id_pesanan.toLowerCase().includes(q) ||
         (p.nama_pelanggan ?? '').toLowerCase().includes(q) ||
-        (p.no_hp_pelanggan ?? '').toLowerCase().includes(q);
+        (p.no_hp_pelanggan ?? '').toLowerCase().includes(q) ||
+        namaKaryawan(p.id_karyawan).toLowerCase().includes(q);
       return statusOk && searchOk;
     });
-  }, [snapshot.pesanan, orderFilter, orderSearch]);
+  }, [snapshot.pesanan, snapshot.karyawan, orderFilter, orderSearch]);
 
   const handleOrderStatus = async (idPesanan: string, status: StatusPesanan) => {
     setBusyAction(idPesanan);
@@ -453,6 +457,7 @@ export function AdminDashboardView({
                     <tr className="border-b border-black/8 text-xs text-[#52525B] bg-[#FAF8F5]">
                       <th className="py-3 px-4 font-medium">ID &amp; Tanggal</th>
                       <th className="py-3 px-4 font-medium">Pelanggan &amp; Tipe</th>
+                      <th className="py-3 px-4 font-medium">Dilayani Oleh</th>
                       <th className="py-3 px-4 font-medium">Item Pesanan</th>
                       <th className="py-3 px-4 font-medium">Pembayaran</th>
                       <th className="py-3 px-4 font-medium text-right">Total</th>
@@ -470,6 +475,11 @@ export function AdminDashboardView({
                         <td className="py-3.5 px-4 align-top">
                           <p className="font-medium text-xs text-[#18181B]">{order.nama_pelanggan}</p>
                           <p className="text-xs text-[#52525B] mt-0.5">{order.tipe_pesanan}</p>
+                        </td>
+                        <td className="py-3.5 px-4 align-top">
+                          <p className="text-xs font-medium text-[#165B33]">
+                            {order.nama_karyawan || namaKaryawan(order.id_karyawan)}
+                          </p>
                         </td>
                         <td className="py-3.5 px-4 align-top max-w-xs">
                           <p className="text-xs text-[#18181B]">
